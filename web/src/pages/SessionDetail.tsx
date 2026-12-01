@@ -183,7 +183,7 @@ function SettingsCard({ session, onSaved }: { session: Session; onSaved: () => v
       setS(session.settings);
     }
   };
-  const planned: { key: keyof Settings; label: string }[] = [
+  const behaviors: { key: keyof Settings; label: string }[] = [
     { key: "rejectCalls", label: t("rejectCalls") },
     { key: "alwaysOnline", label: t("alwaysOnline") },
     { key: "readMessages", label: t("readMessages") },
@@ -198,18 +198,13 @@ function SettingsCard({ session, onSaved }: { session: Session; onSaved: () => v
           </div>
           <Toggle checked={s.groupsIgnore} label={t("groupsIgnore")} onChange={(v) => update({ groupsIgnore: v })} />
         </div>
-        <div className="border-t border-line pt-4">
-          <p className="mb-3 flex items-center gap-2 text-xs font-semibold text-fg-subtle">
-            <Badge>{t("planned")}</Badge> {t("plannedHint")}
-          </p>
-          <div className="space-y-3">
-            {planned.map((p) => (
-              <div key={p.key} className="flex items-center justify-between gap-4">
-                <span className="text-sm text-fg-muted">{p.label}</span>
-                <Toggle checked={s[p.key]} disabled label={p.label} onChange={() => {}} />
-              </div>
-            ))}
-          </div>
+        <div className="space-y-3 border-t border-line pt-4">
+          {behaviors.map((p) => (
+            <div key={p.key} className="flex items-center justify-between gap-4">
+              <span className="text-sm text-fg">{p.label}</span>
+              <Toggle checked={s[p.key]} label={p.label} onChange={(v) => update({ [p.key]: v })} />
+            </div>
+          ))}
         </div>
       </div>
     </Card>
