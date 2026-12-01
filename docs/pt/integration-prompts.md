@@ -9,21 +9,21 @@ Cursor, Copilot, Codex, Gemini CLI...) ou entregar a quem vai integrar.
 
 | Prática | Por que |
 |---|---|
-| **Idempotência**: guardar o `message_id` e ignorar se já foi processado | O Arcanum entrega cada evento uma vez e **não reenvia**, mas isso não vale para sempre: o reenvio automático está no [roadmap](webhooks.md#como-as-entregas-funcionam), e o seu proxy, balanceador ou fila também podem repetir uma chamada. Sem idempotência, o cliente recebe a resposta do bot duas vezes. Com ela, repetir é inofensivo. |
-| **Responder `2xx` rápido** e processar depois, numa fila | O Arcanum espera até 30 segundos e **não tenta de novo**. Se sua rota demora (chamada de IA, banco lento) e estoura o tempo, a mensagem se perde. Aceite, grave, devolva `200` e trabalhe em segundo plano. |
-| **Gravar o evento antes de processar** | Como não há reenvio, o corpo recebido é a única cópia. Se o processamento falhar, você reprocessa a partir do que gravou, em vez de perder a mensagem. |
+| **Idempotência**: guardar o `message_id` e ignorar se já foi processado | O Arcanum entrega **pelo menos uma vez**, não exatamente uma: se a sua resposta `200` se perder no caminho, ele repete um evento que você já processou (e seu proxy, balanceador ou fila também podem repetir). Sem idempotência, o cliente recebe a resposta do bot duas vezes. Com ela, repetir é inofensivo. A chave pode ser o `message_id` ou o cabeçalho `X-Arcanum-Delivery`, que é o mesmo em todas as tentativas. |
+| **Responder `2xx` rápido** e processar depois, numa fila | Cada tentativa espera até 30 segundos, e o Arcanum repete falhas temporárias algumas vezes (até 5, com espera crescente). Uma rota lenta que estoura o tempo gasta tentativas e atrasa as mensagens seguintes da mesma conversa. Aceite, grave, devolva `200` e trabalhe em segundo plano. |
+| **Gravar o evento antes de processar** | O reenvio do Arcanum acaba depois de poucas tentativas e a fila dele vive só na memória: se o seu processamento falhar depois do `200`, o Arcanum não sabe. Gravando o corpo recebido você reprocessa a partir do que gravou, em vez de perder a mensagem. |
 | **Conferir a assinatura sobre o corpo bruto**, em tempo constante | Sem isso, qualquer pessoa que descubra sua URL pode forjar mensagens "de clientes". Tem que ser sobre os **bytes exatos** recebidos (reserializar o JSON muda os bytes) e com comparação em tempo constante (evita ataque por temporização). |
 | **Ignorar o que você não entende** (`event` desconhecido, `type` novo, campos extras) | O formato cresce: já existem `typing`, `send_failed` e `test`. Quem rejeita campo desconhecido quebra a cada versão. Responda `200` e siga. |
 | **Tratar `from_me`** | `from_me: true` é mensagem enviada pelo próprio número, inclusive o que um humano digitou no celular. Sem tratar, o bot responde a si mesmo em laço, ou atropela o atendente. |
 | **Responder para o `from` exatamente como veio** | Pode ser `@s.whatsapp.net` ou `@lid`; não é sempre um telefone. Cortar ou "consertar" o valor leva a mensagens para o lugar errado. |
-| **Não assumir ordem nem exatidão do relógio** | Entregas concorrentes podem chegar fora de ordem. Use `timestamp` (segundos Unix, em texto) para ordenar, não a hora de chegada. |
+| **Não assumir ordem nem exatidão do relógio** | O Arcanum mantém a ordem dentro de cada conversa, mas uma repetição ou um receptor com vários servidores pode embaralhar. Use `timestamp` (segundos Unix, em texto) para ordenar, não a hora de chegada. |
 | **Backoff no envio**: `429` e `503` são temporários | `429` = limite por minuto da camada anti-ban; `503` = sessão desconectada. Repetir em laço apertado piora. Espere e tente de novo com intervalo crescente. `400`/`404` não adiantam repetir. |
 | **Evitar envio duplicado por conta própria** | `sendText` não tem chave de idempotência: se o seu pedido estourar o tempo e você repetir, o cliente pode receber duas vezes. Registre o envio antes (uma linha "a enviar"), marque quando vier `2xx`, e só repita se não houver resposta. |
 | **Chave com escopo e segredo fora do código** | Uma chave que só enxerga uma sessão limita o estrago de um vazamento, e dá para revogar só ela. Segredos ficam em variável de ambiente ou cofre, nunca no repositório. |
 | **Não registrar corpo, telefone nem texto nos logs** | O Arcanum nem guarda o corpo das entregas, justamente para não reter dado pessoal. Seus logs devem seguir o mesmo princípio: registre `message_id` e status. |
 | **Limitar o tamanho do corpo** | Mídia chega em base64 (até dezenas de MB). Defina um limite coerente com `GATEWAY_MAX_BODY_MB` e não carregue tudo em memória sem necessidade. |
 | **Só escrever para quem espera** | O Arcanum usa o protocolo do WhatsApp Web; mensagem em massa ou fora de contexto pode banir o número. Veja [anti-ban](anti-ban.md). |
-| **Monitorar** | Olhe as entregas recentes do painel e a métrica `arcanum_webhook_failed_total` ([monitoramento](monitoring.md)). Como não há reenvio, uma falha silenciosa é mensagem perdida. |
+| **Monitorar** | Olhe as entregas recentes do painel e as métricas `arcanum_webhook_failed_total` e, principalmente, `arcanum_webhook_dropped_total` ([monitoramento](monitoring.md)): acima de zero, é mensagem perdida. |
 
 ## Prompts prontos
 
@@ -44,14 +44,14 @@ Implemente em <linguagem/framework> um endpoint para receber webhooks do Arcanum
 Fatos do Arcanum, não invente outros:
 - POST com JSON. Formato "simple": from, from_me, push_name, type (text|image|audio|video|document|sticker|location|unknown), text, message_id, timestamp (segundos Unix, em texto), e media/location quando houver. Eventos extras trazem "event": typing, send_failed, test.
 - Se houver segredo, vem o header X-Hub-Signature-256: sha256=<HMAC-SHA256 em hex do corpo BRUTO>.
-- Cada evento é enviado UMA vez, com timeout de 30 s, e NÃO é reenviado. Qualquer 2xx conta como entregue.
+- Entrega pelo menos uma vez: timeout de 30 s por tentativa; falha temporária (rede, 408, 425, 429, 5xx) é repetida até 5 vezes com espera crescente; outros 4xx não. Qualquer 2xx conta como entregue. Todas as tentativas do mesmo evento trazem o mesmo X-Arcanum-Delivery (use como chave de idempotência) e X-Arcanum-Attempt com o número da tentativa. A fila do Arcanum vive só na memória.
 - "from" pode ser @s.whatsapp.net ou @lid: responda para o valor exatamente como veio.
 - from_me=true é mensagem enviada pelo próprio número (inclui humano digitando no celular).
 
 Requisitos (cada um com o porquê em um comentário curto no código):
 1. Ler o corpo bruto e conferir a assinatura com comparação em tempo constante ANTES de interpretar o JSON; sem assinatura válida, 401. O segredo vem de variável de ambiente.
 2. Responder 2xx em milissegundos: gravar o evento bruto numa tabela/fila e processar em segundo plano. Nada de chamada lenta dentro da rota.
-3. Idempotência: restrição UNIQUE em message_id (ou SET NX com TTL) para que o mesmo evento processado duas vezes não tenha efeito duas vezes. Duplicata devolve 200.
+3. Idempotência: restrição UNIQUE em message_id (ou SET NX com TTL) para que o mesmo evento processado duas vezes não tenha efeito duas vezes; guarde também o X-Arcanum-Delivery. Duplicata devolve 200.
 4. Ignorar sem erro: event preenchido (typing/test/send_failed tratados à parte), type desconhecido, campos extras.
 5. from_me=true nunca dispara resposta automática; use para pausar o bot naquela conversa.
 6. Ordenar por timestamp, nunca por hora de chegada.
@@ -92,7 +92,7 @@ Não grave nem imprima a chave. Se precisar expor algo na internet, pergunte ant
 ```text
 Revise a integração com o Arcanum (gateway de WhatsApp) neste repositório. Referências: https://arcanumgateway.com.br/webhooks/ e https://arcanumgateway.com.br/messages/ . NÃO altere código ainda: só relate.
 
-Fatos: o Arcanum entrega cada evento uma vez, sem reenvio, com timeout de 30 s; assina com X-Hub-Signature-256 (HMAC-SHA256 do corpo bruto); "from" pode ser @lid; from_me=true é mensagem do próprio número; o envio de texto responde 202 (fila) e não tem chave de idempotência; 429 e 503 são temporários.
+Fatos: o Arcanum entrega pelo menos uma vez (reenvia falhas temporárias até 5 vezes, com X-Arcanum-Delivery estável), com timeout de 30 s por tentativa; assina com X-Hub-Signature-256 (HMAC-SHA256 do corpo bruto); "from" pode ser @lid; from_me=true é mensagem do próprio número; o envio de texto responde 202 (fila) e não tem chave de idempotência; 429 e 503 são temporários.
 
 Confira e responda cada item com "ok", "falha" ou "não se aplica", citando arquivo:linha e dando a correção mínima:
 - A assinatura é conferida sobre o corpo bruto, em tempo constante, antes de qualquer outra coisa?

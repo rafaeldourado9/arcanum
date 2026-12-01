@@ -14,6 +14,9 @@ var (
 	MessagesReceived  atomic.Int64 // mensagens recebidas do WhatsApp e entregues ao webhook
 	WebhookDelivered  atomic.Int64 // POSTs de webhook com resposta 2xx
 	WebhookFailed     atomic.Int64 // POSTs de webhook com erro de rede ou resposta nao-2xx
+	WebhookRetries    atomic.Int64 // novas tentativas de entrega (depois da primeira)
+	WebhookDropped    atomic.Int64 // eventos descartados: fila cheia, sem memoria ou desligando
+	WebhookQueueBytes atomic.Int64 // bytes de eventos esperando entrega, somando todas as sessoes
 	MessagesSent      atomic.Int64 // envios pela API concluidos
 	MessagesSendError atomic.Int64 // envios pela API que falharam
 
@@ -46,6 +49,11 @@ func Write(w io.Writer, sessions map[string]int) {
 	counter(w, "arcanum_webhook_delivered_total", "Webhook deliveries answered with 2xx.", WebhookDelivered.Load())
 	counter(w, "arcanum_webhook_failed_total", "Webhook deliveries that failed (network error or non-2xx).", WebhookFailed.Load())
 
+	counter(w, "arcanum_webhook_retries_total", "Webhook delivery retries (attempts after the first).", WebhookRetries.Load())
+	counter(w, "arcanum_webhook_dropped_total", "Webhook events dropped (queue full, memory budget reached or shutting down).", WebhookDropped.Load())
+	gauge(w, "arcanum_webhook_queue_bytes", "Bytes of webhook events waiting for delivery.")
+	fmt.Fprintf(w, "arcanum_webhook_queue_bytes %d\n", WebhookQueueBytes.Load())
+
 	fmt.Fprintln(w, "# HELP arcanum_http_requests_total API responses by status code.")
 	fmt.Fprintln(w, "# TYPE arcanum_http_requests_total counter")
 	httpMu.Lock()
@@ -68,6 +76,8 @@ func Snapshot() map[string]int64 {
 		"messagesSendError": MessagesSendError.Load(),
 		"webhookDelivered":  WebhookDelivered.Load(),
 		"webhookFailed":     WebhookFailed.Load(),
+		"webhookRetries":    WebhookRetries.Load(),
+		"webhookDropped":    WebhookDropped.Load(),
 	}
 }
 

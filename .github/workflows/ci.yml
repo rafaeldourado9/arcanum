@@ -90,3 +90,18 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
+
+  docs:
+    # So compila (sem publicar): o deploy do site roda apenas na main e com --strict, entao
+    # um link quebrado so apareceria depois do merge. Aqui aparece no pull request.
+    name: Docs build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-docs.txt
+      - run: mkdocs build --strict

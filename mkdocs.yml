@@ -84,6 +84,7 @@ plugins:
             Webhooks: Webhooks
             Integrations: Integrações
             Integration prompts: Prompts de integração
+            Agents and adapters: Agentes e adapters
             Anti-ban: Anti-ban
             Operations: Operação
             Tutorials: Treinamento
@@ -115,6 +116,7 @@ nav:
       - Webhooks: webhooks.md
       - Integrations: integrations.md
       - Integration prompts: integration-prompts.md
+      - Agents and adapters: agents.md
       - Anti-ban: anti-ban.md
   - Tutorials:
       - tutorials/index.md

@@ -27,7 +27,10 @@ Alert when a session you expect to be `connected` stays in another state.
 | `arcanum_messages_sent_total` | counter | Messages sent through the API. |
 | `arcanum_messages_send_errors_total` | counter | Sends that failed after retries. |
 | `arcanum_webhook_delivered_total` | counter | Webhook deliveries answered with `2xx`. |
-| `arcanum_webhook_failed_total` | counter | Webhook deliveries that failed. |
+| `arcanum_webhook_failed_total` | counter | Webhook delivery attempts that failed (every attempt counts). |
+| `arcanum_webhook_retries_total` | counter | Webhook retries (attempts after the first). |
+| `arcanum_webhook_dropped_total` | counter | Events dropped: queue full, memory limit or shutdown. Anything above zero is a lost message. |
+| `arcanum_webhook_queue_bytes` | gauge | Bytes of events waiting for delivery, across sessions. Climbing without stopping: your endpoint cannot keep up. |
 | `arcanum_http_requests_total{code}` | counter | API responses by HTTP status. |
 
 ```yaml title="prometheus.yml"

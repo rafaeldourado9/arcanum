@@ -13,7 +13,8 @@ type Delivery struct {
 	Status     int       `json:"status"`          // codigo HTTP; 0 quando nem conectou
 	OK         bool      `json:"ok"`              // 2xx
 	Error      string    `json:"error,omitempty"` // erro de rede, quando houve
-	DurationMs int64     `json:"durationMs"`
+	Attempts   int       `json:"attempts"`        // tentativas ate o resultado (1 = sem reenvio)
+	DurationMs int64     `json:"durationMs"`      // total, esperas entre tentativas incluidas
 }
 
 // History guarda as ultimas entregas de uma instancia (anel de tamanho fixo).

@@ -1,0 +1,16 @@
+{
+  "name": "arcanum-agent-adapter-example",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Agente de WhatsApp com o padrão adapter: o agente não sabe que o canal é o Arcanum.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "console": "node src/console.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.15.0"
+  }
+}

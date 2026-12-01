@@ -28,6 +28,16 @@ type Config struct {
 	// Se vazio, os webhooks sao enviados sem assinatura (GATEWAY_META_APP_SECRET).
 	WebhookSecret string
 
+	// WebhookMaxAttempts e o total de tentativas de entrega de cada evento de webhook, a
+	// primeira incluida; falhas temporarias (rede, 408, 429, 5xx) sao repetidas com espera
+	// crescente (GATEWAY_WEBHOOK_MAX_ATTEMPTS, padrao: 5; 1 desliga o reenvio).
+	WebhookMaxAttempts int
+
+	// WebhookQueueMB e o limite de memoria da fila de entrega de cada sessao, em MB. Passou
+	// disso, o evento novo e descartado (e contado) em vez de derrubar o gateway
+	// (GATEWAY_WEBHOOK_QUEUE_MB, padrao: 256).
+	WebhookQueueMB int
+
 	// DBPath e o diretorio onde os arquivos SQLite de sessao sao armazenados.
 	// Cada instancia cria um arquivo .db separado (GATEWAY_DB_PATH, padrao: ./data).
 	DBPath string
@@ -87,6 +97,9 @@ func Load() *Config {
 		WebhookFormat:     envStr("GATEWAY_WEBHOOK_FORMAT", "simple"),
 		WebhookSecret:     envStr("GATEWAY_META_APP_SECRET", ""),
 		DBPath:            envStr("GATEWAY_DB_PATH", "./data"),
+
+		WebhookMaxAttempts: envInt("GATEWAY_WEBHOOK_MAX_ATTEMPTS", 5),
+		WebhookQueueMB:     envInt("GATEWAY_WEBHOOK_QUEUE_MB", 256),
 
 		MinDelayMs:       envInt("GATEWAY_MIN_DELAY_MS", 1500),
 		MaxDelayMs:       envInt("GATEWAY_MAX_DELAY_MS", 4000),

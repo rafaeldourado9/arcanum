@@ -26,6 +26,8 @@ Arcanum is configured only through environment variables, all prefixed with `GAT
 | `GATEWAY_WEBHOOK_FORWARD_URL` | *(empty)* | Default webhook URL for every session. `{instance}` is replaced by the session name. |
 | `GATEWAY_WEBHOOK_FORMAT` | `simple` | `simple` (flat JSON) or `meta` (WhatsApp Cloud API envelope). See [Webhooks](webhooks.md). |
 | `GATEWAY_META_APP_SECRET` | *(empty)* | Secret for the `X-Hub-Signature-256` HMAC. Without it, deliveries are not signed. |
+| `GATEWAY_WEBHOOK_MAX_ATTEMPTS` | `5` | Delivery attempts per event, the first included. Temporary failures are retried with growing waits; `1` turns retries off. See [delivery behaviour](webhooks.md#delivery-behaviour). |
+| `GATEWAY_WEBHOOK_QUEUE_MB` | `256` | Memory for each session's delivery queue, in MB. Beyond it, new events are dropped and counted in `arcanum_webhook_dropped_total`. |
 
 ## Anti-ban
 

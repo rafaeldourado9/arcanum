@@ -43,8 +43,15 @@ docker run -d --name arcanum -p 3100:3100 \
 
 -   **Webhooks you can trust**
 
-    HMAC-SHA256 signature on every delivery, Meta Cloud API compatible format or a simple
-    flat format, and a `fromMe` flag so your bot knows when a human took over.
+    Asynchronous delivery with retries and per-chat ordering, HMAC-SHA256 signature, Meta
+    Cloud API compatible format or a simple flat format, and a `fromMe` flag so your bot
+    knows when a human took over.
+
+-   **Built for AI agents**
+
+    An [example agent using the adapter pattern](agents.md) that runs on rules or on Claude,
+    [no-code integrations](integrations.md) for n8n, Make and Zapier, and
+    [ready-made prompts](integration-prompts.md) for an agent to build the integration right.
 
 -   **Secure by default**
 
@@ -69,6 +76,11 @@ Manage sessions, scan QR codes, test webhooks and follow the logs from the brows
 Four short [tutorials](tutorials/index.md) take you from zero to a bot that answers on its
 own, hands over to your team and survives a server move. The code is in
 [`examples/faq-bot`](https://github.com/rafaeldourado9/arcanum/tree/main/examples/faq-bot).
+
+To go beyond a fixed-answer bot, see [Agents and adapters](agents.md): how to separate the
+channel (Arcanum) from the agent, what makes a good agent, and the code in
+[`examples/agent-adapter`](https://github.com/rafaeldourado9/arcanum/tree/main/examples/agent-adapter),
+on rules or on Claude.
 
 ## How it fits
 

@@ -6,16 +6,16 @@
 //   - "meta": formato da Meta WhatsApp Cloud API (para backends legados).
 //
 // Opcionalmente assina o payload com HMAC-SHA256 (header X-Hub-Signature-256).
+//
+// A entrega é assíncrona e repete falhas temporárias: veja queue.go.
 package webhook
 
 import (
-	"bytes"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"log"
 	"log/slog"
 	"net/http"
 	"time"
@@ -31,6 +31,8 @@ type Forwarder struct {
 	secret string
 	client *http.Client
 	hist   *History
+	opts   Options
+	q      *queue
 }
 
 func NewForwarder(url, format, secret string) *Forwarder {
@@ -43,7 +45,15 @@ func NewForwarder(url, format, secret string) *Forwarder {
 		secret: secret,
 		client: safeClient(30 * time.Second),
 		hist:   NewHistory(),
+		opts:   Options{}.withDefaults(),
+		q:      newQueue(),
 	}
+}
+
+// WithOptions ajusta tentativas, memoria da fila e espera. Chame antes do primeiro evento.
+func (f *Forwarder) WithOptions(o Options) *Forwarder {
+	f.opts = o.withDefaults()
+	return f
 }
 
 // WithHistory troca o historico de entregas (a instancia mantem o mesmo historico quando a
@@ -58,23 +68,38 @@ func (f *Forwarder) WithHistory(h *History) *Forwarder {
 // History sao as ultimas entregas desta instancia.
 func (f *Forwarder) History() *History { return f.hist }
 
+// sign devolve o valor de X-Hub-Signature-256 (vazio sem segredo).
+func (f *Forwarder) sign(body []byte) string {
+	if f.secret == "" {
+		return ""
+	}
+	mac := hmac.New(sha256.New, []byte(f.secret))
+	mac.Write(body)
+	return "sha256=" + hex.EncodeToString(mac.Sum(nil))
+}
+
 // Test manda um evento "test" assinado, como uma entrega real, e devolve o resultado: o
-// painel usa para conferir URL, assinatura e resposta do sistema do cliente.
+// painel usa para conferir URL, assinatura e resposta do sistema do cliente. E sincrono e
+// de uma tentativa so: quem testa quer ver o erro na hora.
 func (f *Forwarder) Test(instance string) Delivery {
 	if f.url == "" {
 		return Delivery{Time: time.Now(), Event: "test", Error: "no webhook URL configured"}
 	}
-	d, _ := f.post("test", map[string]any{
+	body, err := json.Marshal(map[string]any{
 		"event":     "test",
 		"instance":  instance,
 		"timestamp": fmt.Sprintf("%d", time.Now().Unix()),
 	})
-	return d
+	if err != nil {
+		return Delivery{Time: time.Now(), Event: "test", Error: err.Error()}
+	}
+	return f.deliver(job{event: "test", body: body, id: newDeliveryID(), record: true, attempts: 1})
 }
 
+// Forward enfileira a mensagem e volta na hora: nao segura o recebimento do WhatsApp.
 func (f *Forwarder) Forward(msg provider.IncomingMessage) {
 	if f.url == "" {
-		log.Printf("[webhook] no forward URL configured — skipping")
+		slog.Debug("webhook: no forward URL configured, skipping")
 		return
 	}
 
@@ -84,19 +109,15 @@ func (f *Forwarder) Forward(msg provider.IncomingMessage) {
 	} else {
 		payload = f.buildSimplePayload(msg)
 	}
-
-	metrics.MessagesReceived.Add(1)
-	d, err := f.post("message", payload)
-	status := d.Status
+	body, err := json.Marshal(payload)
 	if err != nil {
-		slog.Warn("webhook forward failed", "type", msg.Type, "error", err)
+		slog.Warn("webhook payload not encodable", "type", msg.Type, "error", err)
 		return
 	}
-	// Sem o numero do contato no log normal (dado pessoal); em debug ele aparece.
-	slog.Debug("webhook forwarded", "type", msg.Type, "from", msg.From, "status", status, "format", f.format)
-	if status < 200 || status >= 300 {
-		slog.Warn("webhook answered non-2xx", "type", msg.Type, "status", status)
-	}
+
+	metrics.MessagesReceived.Add(1)
+	// A chave e a conversa: mensagens do mesmo contato saem em ordem.
+	f.enqueue(msg.From, "message", body, f.opts.MaxAttempts, true)
 }
 
 // ReportSendFailure avisa o backend que um envio foi abandonado depois das tentativas. Vai para
@@ -105,16 +126,16 @@ func (f *Forwarder) ReportSendFailure(to, text string) {
 	if f.url == "" {
 		return
 	}
-	d, err := f.post("send_failed", map[string]any{"event": "send_failed", "to": to, "text": text})
+	body, err := json.Marshal(map[string]any{"event": "send_failed", "to": to, "text": text})
 	if err != nil {
-		log.Printf("[webhook] send failure report failed: %v", err)
 		return
 	}
-	log.Printf("[webhook] send failure reported -> HTTP %d", d.Status)
+	f.enqueue(to, "send_failed", body, f.opts.MaxAttempts, true)
 }
 
 // ReportTyping repassa o "digitando..." do cliente: o backend segura a resposta do agente
-// enquanto ele escreve. Sem log por evento: chega um a cada poucos segundos por conversa.
+// enquanto ele escreve. Uma tentativa so e fora do historico: chega um a cada poucos
+// segundos por conversa, e um "digitando" atrasado nao serve para nada.
 func (f *Forwarder) ReportTyping(from string, composing bool) {
 	if f.url == "" {
 		return
@@ -123,59 +144,11 @@ func (f *Forwarder) ReportTyping(from string, composing bool) {
 	if composing {
 		state = "composing"
 	}
-	// "" no evento: typing chega a cada poucos segundos e afogaria o historico do painel.
-	if _, err := f.post("", map[string]any{"event": "typing", "from": from, "state": state}); err != nil {
-		log.Printf("[webhook] typing report failed: %v", err)
-	}
-}
-
-// post manda o JSON assinado (HMAC-SHA256 em X-Hub-Signature-256, quando há segredo) e,
-// com event nao vazio, registra a entrega no historico.
-func (f *Forwarder) post(event string, payload map[string]any) (Delivery, error) {
-	start := time.Now()
-	d := Delivery{Time: start, Event: event}
-	record := func(err error) (Delivery, error) {
-		d.DurationMs = time.Since(start).Milliseconds()
-		if err != nil {
-			d.Error = err.Error()
-		}
-		if event != "" && f.hist != nil {
-			f.hist.add(d)
-		}
-		return d, err
-	}
-
-	body, err := json.Marshal(payload)
+	body, err := json.Marshal(map[string]any{"event": "typing", "from": from, "state": state})
 	if err != nil {
-		return record(err)
+		return
 	}
-	req, err := http.NewRequest(http.MethodPost, f.url, bytes.NewReader(body))
-	if err != nil {
-		return record(err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	if f.secret != "" {
-		mac := hmac.New(sha256.New, []byte(f.secret))
-		mac.Write(body)
-		sig := "sha256=" + hex.EncodeToString(mac.Sum(nil))
-		req.Header.Set("X-Hub-Signature-256", sig)
-	}
-
-	resp, err := f.client.Do(req)
-	if err != nil {
-		metrics.WebhookFailed.Add(1)
-		return record(err)
-	}
-	_ = resp.Body.Close()
-	d.Status = resp.StatusCode
-	d.OK = resp.StatusCode >= 200 && resp.StatusCode < 300
-	if d.OK {
-		metrics.WebhookDelivered.Add(1)
-	} else {
-		metrics.WebhookFailed.Add(1)
-	}
-	return record(nil)
+	f.enqueue(from, "typing", body, 1, false)
 }
 
 // buildSimplePayload cria um payload flat compatível com agent-core POST /message.
@@ -200,12 +173,15 @@ func (f *Forwarder) buildSimplePayload(msg provider.IncomingMessage) map[string]
 	}
 
 	if msg.Media != nil {
+		// Uma conversao so: a midia pode ter dezenas de MB. "audio_base64" repete "data" por
+		// compatibilidade com consumidores antigos.
+		data := media.ToBase64(msg.Media.Data)
 		payload["media"] = map[string]any{
 			"mimetype":     msg.Media.MimeType,
-			"data":         media.ToBase64(msg.Media.Data),
+			"data":         data,
 			"filename":     msg.Media.Filename,
 			"caption":      msg.Media.Caption,
-			"audio_base64": media.ToBase64(msg.Media.Data),
+			"audio_base64": data,
 		}
 	}
 

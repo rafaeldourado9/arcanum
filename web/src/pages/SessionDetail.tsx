@@ -67,7 +67,8 @@ export default function SessionDetail() {
 }
 
 function WebhookCard({ session, onSaved }: { session: Session; onSaved: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const docsUrl = `https://arcanumgateway.com.br/${lang === "pt" ? "" : "en/"}integrations/`;
   const name = session.instanceName;
   const [url, setUrl] = useState(session.webhook.url);
   const [enabled, setEnabled] = useState(session.webhook.enabled);
@@ -122,6 +123,9 @@ function WebhookCard({ session, onSaved }: { session: Session; onSaved: () => vo
           </Button>
           {message && <span className={`text-sm ${message.ok ? "text-success" : "text-danger"}`}>{message.text}</span>}
         </div>
+        <a href={docsUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-xs text-fg-subtle underline underline-offset-2 hover:text-fg">
+          {t("integrationsHelp")}
+        </a>
       </form>
     </Card>
   );
@@ -157,6 +161,11 @@ function DeliveriesCard({ name }: { name: string }) {
                     ) : (
                       <span title={d.error}>
                         <Badge tone="danger">{d.status ? `HTTP ${d.status}` : "error"}</Badge>
+                      </span>
+                    )}
+                    {(d.attempts ?? 1) > 1 && (
+                      <span className="ml-2 text-xs text-fg-subtle" title={t("attemptsTitle", { n: d.attempts ?? 1 })}>
+                        ×{d.attempts}
                       </span>
                     )}
                   </td>

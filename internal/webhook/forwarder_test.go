@@ -65,7 +65,9 @@ func TestReportSendFailureIsSignedLikeTheMessages(t *testing.T) {
 	}))
 	defer server.Close()
 
-	NewForwarder(server.URL, "meta", "segredo").ReportSendFailure("5583999990000", "oi")
+	fwd := NewForwarder(server.URL, "meta", "segredo")
+	fwd.ReportSendFailure("5583999990000", "oi")
+	fwd.Close() // a entrega e assincrona: Close espera a fila esvaziar
 
 	if got["event"] != "send_failed" || got["to"] != "5583999990000" || got["text"] != "oi" {
 		t.Fatalf("payload = %v", got)
@@ -85,6 +87,7 @@ func TestReportTypingSendsComposingAndPaused(t *testing.T) {
 	fwd := NewForwarder(server.URL, "meta", "segredo")
 	fwd.ReportTyping("5567999990000@s.whatsapp.net", true)
 	fwd.ReportTyping("5567999990000@s.whatsapp.net", false)
+	fwd.Close()
 
 	if len(got) != 2 || got[0]["event"] != "typing" || got[0]["state"] != "composing" ||
 		got[1]["state"] != "paused" || got[0]["from"] != "5567999990000@s.whatsapp.net" {
