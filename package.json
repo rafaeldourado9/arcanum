@@ -1,6 +1,6 @@
 {
   "name": "arcanum-gateway",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Open-source, self-hosted WhatsApp gateway. Run it with: npx github:rafaeldourado9/arcanum",
   "private": true,
   "license": "MIT",
