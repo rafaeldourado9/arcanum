@@ -123,9 +123,9 @@ curl -X POST http://localhost:3100/api/settings/vendas \
 | Configuração | Situação | Efeito |
 |---|---|---|
 | `groupsIgnore` | disponível | Mensagens de grupo não vão para o webhook. |
-| `rejectCalls` | planejada | Guardada, ainda sem efeito. |
-| `alwaysOnline` | planejada | Guardada, ainda sem efeito. |
-| `readMessages` | planejada | Guardada, ainda sem efeito. |
+| `rejectCalls` | disponível | Recusa chamadas de voz e vídeo recebidas. |
+| `alwaysOnline` | disponível | Mantém a presença online enquanto a sessão está conectada. |
+| `readMessages` | disponível | Marca como lidas (tiques azuis), 1 a 3 segundos depois, as mensagens recebidas de contatos. |
 | `readStatus` | planejada | Guardada, ainda sem efeito. |
 | `syncFullHistory` | planejada | Guardada, ainda sem efeito. |
 

@@ -122,9 +122,9 @@ curl -X POST http://localhost:3100/api/settings/sales \
 | Setting | Status | Effect |
 |---|---|---|
 | `groupsIgnore` | available | Group messages are not forwarded to the webhook. |
-| `rejectCalls` | planned | Stored, no effect yet. |
-| `alwaysOnline` | planned | Stored, no effect yet. |
-| `readMessages` | planned | Stored, no effect yet. |
+| `rejectCalls` | available | Rejects incoming voice and video calls. |
+| `alwaysOnline` | available | Keeps presence online while the session is connected. |
+| `readMessages` | available | Marks contact messages as read (blue ticks) 1 to 3 seconds after they arrive. |
 | `readStatus` | planned | Stored, no effect yet. |
 | `syncFullHistory` | planned | Stored, no effect yet. |
 

@@ -9,6 +9,10 @@ e o projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
 ### Adicionado
 
+- **Docs de integração**: página "Integrações" (receitas sem código para n8n, Make, Zapier,
+  Google Apps Script e qualquer sistema que dispare HTTP) e página "Prompts de integração"
+  (boas práticas com o porquê: idempotência, resposta rápida, assinatura, backoff, e prompts
+  prontos para agentes de IA), em português e inglês.
 - **Chaves de API com escopo** (`POST /api/keys`): cada integrador recebe uma chave que enxerga
   só as sessões dele, opcionalmente somente-leitura. Não cria nem apaga sessão, não gerencia
   chaves e não lê métricas, logs nem auditoria. Sessão de outro cliente responde `404`. A chave

@@ -82,6 +82,8 @@ plugins:
             Sessions: Sessões
             Sending messages: Enviando mensagens
             Webhooks: Webhooks
+            Integrations: Integrações
+            Integration prompts: Prompts de integração
             Anti-ban: Anti-ban
             Operations: Operação
             Tutorials: Treinamento
@@ -111,6 +113,8 @@ nav:
       - Sessions: sessions.md
       - Sending messages: messages.md
       - Webhooks: webhooks.md
+      - Integrations: integrations.md
+      - Integration prompts: integration-prompts.md
       - Anti-ban: anti-ban.md
   - Tutorials:
       - tutorials/index.md
