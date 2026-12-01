@@ -282,17 +282,45 @@ constante. Recuse o pedido se não bater.
 
 ## Como as entregas funcionam
 
-- Cada evento é enviado **uma vez**, com timeout de 30 segundos. Qualquer resposta `2xx`
-  conta como entregue; o resto vai para o log e para o contador
-  `arcanum_webhook_failed_total` ([métricas](monitoring.md)).
+- A entrega é **assíncrona**: o Arcanum põe o evento numa fila e um trabalhador o envia, então
+  um endpoint lento ou fora do ar não atrasa o recebimento das mensagens no WhatsApp. Cada
+  tentativa tem timeout de 30 segundos e qualquer resposta `2xx` conta como entregue.
+- **Falhas temporárias são repetidas**: erro de rede, timeout, `408`, `425`, `429` e `5xx`,
+  com espera crescente (cerca de 1 s, 2 s, 4 s, 8 s, até 30 s, com variação aleatória) e até
+  **5 tentativas** no total (`GATEWAY_WEBHOOK_MAX_ATTEMPTS`; `1` desliga o reenvio). Um
+  `Retry-After` do seu servidor é respeitado (até 30 s). Outros `4xx` (por exemplo `400` ou
+  `404`) **não** são repetidos: o erro é do receptor e repetir só gasta.
+- **Pelo menos uma vez, não exatamente uma.** Uma resposta que se perdeu no caminho faz o
+  Arcanum repetir um evento que você já tinha processado. Deduplique por `message_id` ou pelo
+  cabeçalho `X-Arcanum-Delivery` (veja abaixo).
+- **Ordem por conversa.** Eventos do mesmo contato saem na ordem em que chegaram; conversas
+  diferentes são entregues em paralelo. Um evento em repetição segura os seguintes da mesma
+  conversa (e, às vezes, de outras que caíram no mesmo trabalhador) até terminar.
+- **A fila vive na memória.** Se o processo cair, o que estava esperando se perde; é de
+  propósito, porque o corpo das mensagens é dado pessoal e não vai para o disco. Ao desligar
+  com `SIGTERM`, o Arcanum dá até 5 segundos para a fila terminar. O limite de memória da fila é
+  `GATEWAY_WEBHOOK_QUEUE_MB` (256 por padrão); acima dele o evento novo é descartado e contado
+  em `arcanum_webhook_dropped_total`.
 - **Responda rápido.** Devolva `200` na hora e faça o trabalho (chamada de IA, gravação no
-  banco) numa fila em segundo plano. Um endpoint lento não atrasa o resto do Arcanum, mas um
-  timeout significa que o evento não é reenviado.
+  banco) numa fila sua. Uma resposta lenta atrasa as repetições e a fila.
 - Mensagens com mais de 10 minutos (o acúmulo que o WhatsApp entrega depois de muito tempo
   offline, ou logo após o pareamento) não são encaminhadas, para o bot não responder
   conversas antigas.
-- A lista `events` é guardada na configuração; hoje todos os eventos são entregues. Filtro
-  por evento e reenvio automático estão no roadmap.
+- O evento `typing` é de **uma tentativa só**: um "digitando" atrasado não serve para nada.
+- A lista `events` é guardada na configuração; hoje todos os eventos são entregues. O filtro
+  por evento está no roadmap.
+
+### Cabeçalhos de cada entrega
+
+| Cabeçalho | Valor |
+|---|---|
+| `X-Arcanum-Delivery` | Identificador da entrega. **O mesmo em todas as tentativas** do mesmo evento: use como chave de idempotência. |
+| `X-Arcanum-Event` | `message`, `send_failed`, `typing` ou `test`. |
+| `X-Arcanum-Attempt` | Número da tentativa: `1`, `2`, `3`... |
+| `X-Hub-Signature-256` | Assinatura HMAC do corpo, quando há segredo. Igual em todas as tentativas. |
+
+O painel e `GET /api/events/webhook/{sessão}/deliveries` mostram quantas tentativas cada
+entrega precisou (`attempts`) e o tempo total, esperas incluídas.
 
 ## Testar na sua máquina
 

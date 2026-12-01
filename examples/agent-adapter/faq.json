@@ -1,0 +1,18 @@
+[
+  {
+    "keywords": ["horario", "abre", "fecha", "funcionamento"],
+    "answer": "Atendemos de segunda a sexta, das 8h às 18h, e aos sábados das 8h às 12h."
+  },
+  {
+    "keywords": ["endereco", "onde fica", "localizacao"],
+    "answer": "Ficamos na Av. Exemplo, 1000, Centro. Quer que eu mande a localização no mapa?"
+  },
+  {
+    "keywords": ["preco", "valor", "quanto custa", "orcamento"],
+    "answer": "Os valores dependem do serviço. Me diga o que você precisa e uma pessoa da equipe envia o orçamento."
+  },
+  {
+    "keywords": ["pagamento", "pix", "cartao", "boleto"],
+    "answer": "Aceitamos Pix, cartão de crédito e débito, e boleto para pedidos acima de R$ 200."
+  }
+]

@@ -27,7 +27,10 @@ Crie um alerta quando uma sessão que deveria estar `connected` ficar em outro e
 | `arcanum_messages_sent_total` | counter | Mensagens enviadas pela API. |
 | `arcanum_messages_send_errors_total` | counter | Envios que falharam depois das tentativas. |
 | `arcanum_webhook_delivered_total` | counter | Entregas de webhook respondidas com `2xx`. |
-| `arcanum_webhook_failed_total` | counter | Entregas de webhook que falharam. |
+| `arcanum_webhook_failed_total` | counter | Tentativas de entrega de webhook que falharam (cada tentativa conta). |
+| `arcanum_webhook_retries_total` | counter | Reenvios de webhook (tentativas depois da primeira). |
+| `arcanum_webhook_dropped_total` | counter | Eventos descartados: fila cheia, limite de memória ou desligamento. Acima de zero é mensagem perdida. |
+| `arcanum_webhook_queue_bytes` | gauge | Bytes de eventos esperando entrega, somando as sessões. Subindo sem parar: seu endpoint não acompanha. |
 | `arcanum_http_requests_total{code}` | counter | Respostas da API por código HTTP. |
 
 ```yaml title="prometheus.yml"

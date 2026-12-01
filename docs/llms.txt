@@ -12,6 +12,7 @@ Installing it for a user? Follow https://arcanumgateway.com.br/agent.txt exactly
 - [Webhooks](https://arcanumgateway.com.br/en/webhooks/)
 - [Sending messages](https://arcanumgateway.com.br/en/messages/)
 - [No-code integrations](https://arcanumgateway.com.br/en/integrations/): n8n, Make, Zapier, Apps Script, any HTTP system
+- [Agents and adapters](https://arcanumgateway.com.br/en/agents/): the adapter pattern, what makes a good WhatsApp agent, four patterns with runnable code (examples/agent-adapter)
 - [Integration best practices and prompts](https://arcanumgateway.com.br/en/integration-prompts/): idempotency, signatures, retries, with copy-paste prompts
 - [Troubleshooting](https://arcanumgateway.com.br/en/troubleshooting/)
 

@@ -283,16 +283,45 @@ constant time. Reject the request if it does not match.
 
 ## Delivery behaviour
 
-- Each event is posted **once**, with a 30-second timeout. Any `2xx` answer counts as
-  delivered; anything else is logged and counted in `arcanum_webhook_failed_total`
-  ([metrics](monitoring.md)).
+- Delivery is **asynchronous**: Arcanum puts the event on a queue and a worker sends it, so a
+  slow or down endpoint never delays receiving messages from WhatsApp. Each attempt has a
+  30-second timeout and any `2xx` answer counts as delivered.
+- **Temporary failures are retried**: network errors, timeouts, `408`, `425`, `429` and `5xx`,
+  with growing waits (about 1 s, 2 s, 4 s, 8 s, up to 30 s, with random jitter) and up to **5
+  attempts** in total (`GATEWAY_WEBHOOK_MAX_ATTEMPTS`; `1` turns retries off). A `Retry-After`
+  from your server is honored (up to 30 s). Other `4xx` (for example `400` or `404`) are **not**
+  retried: the fault is on the receiver and retrying only wastes work.
+- **At least once, not exactly once.** A response lost on the way makes Arcanum repeat an event
+  you already processed. Deduplicate on `message_id` or on the `X-Arcanum-Delivery` header
+  (see below).
+- **Order per conversation.** Events for the same contact leave in the order they arrived;
+  different conversations are delivered in parallel. An event being retried holds back the
+  next ones of the same conversation (and sometimes of others on the same worker) until it
+  finishes.
+- **The queue lives in memory.** If the process crashes, whatever was waiting is lost; this is
+  deliberate, because message bodies are personal data and never touch the disk. On `SIGTERM`
+  Arcanum gives the queue up to 5 seconds to finish. The queue's memory limit is
+  `GATEWAY_WEBHOOK_QUEUE_MB` (256 by default); beyond it, new events are dropped and counted in
+  `arcanum_webhook_dropped_total`.
 - **Answer fast.** Return `200` right away and do the work (AI calls, database writes) in a
-  background queue. A slow endpoint delays nothing else in Arcanum, but a timeout means the
-  event is not retried.
+  queue of your own. A slow answer delays retries and the queue.
 - Messages older than 10 minutes (the backlog WhatsApp delivers after a long time offline
   or right after pairing) are not forwarded, so your bot does not answer old conversations.
+- The `typing` event gets **a single attempt**: a late "typing" is useless.
 - The `events` list is stored with the configuration; today every event is delivered.
-  Per-event filtering and automatic retries are on the roadmap.
+  Per-event filtering is on the roadmap.
+
+### Headers on every delivery
+
+| Header | Value |
+|---|---|
+| `X-Arcanum-Delivery` | Delivery identifier. **The same on every attempt** of the same event: use it as the idempotency key. |
+| `X-Arcanum-Event` | `message`, `send_failed`, `typing` or `test`. |
+| `X-Arcanum-Attempt` | Attempt number: `1`, `2`, `3`... |
+| `X-Hub-Signature-256` | HMAC signature of the body, when a secret is set. Identical on every attempt. |
+
+The dashboard and `GET /api/events/webhook/{session}/deliveries` show how many attempts each
+delivery needed (`attempts`) and the total time, waits included.
 
 ## Test locally
 

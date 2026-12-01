@@ -35,6 +35,7 @@ export interface Delivery {
   status: number;
   ok: boolean;
   error?: string;
+  attempts?: number;
   durationMs: number;
 }
 

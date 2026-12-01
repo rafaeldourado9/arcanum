@@ -44,8 +44,15 @@ docker run -d --name arcanum -p 3100:3100 \
 
 -   **Webhooks confiáveis**
 
-    Assinatura HMAC-SHA256 em toda entrega, formato compatível com a Cloud API da Meta ou um
-    formato simples, e o campo `fromMe` para seu bot saber quando um humano assumiu.
+    Entrega assíncrona com reenvio e ordem por conversa, assinatura HMAC-SHA256, formato
+    compatível com a Cloud API da Meta ou um formato simples, e o campo `fromMe` para seu bot
+    saber quando um humano assumiu.
+
+-   **Feito para agentes de IA**
+
+    Um [agente de exemplo com o padrão adapter](agents.md) que roda com regras ou com Claude,
+    [integrações sem código](integrations.md) para n8n, Make e Zapier, e
+    [prompts prontos](integration-prompts.md) para um agente montar a integração direito.
 
 -   **Seguro por padrão**
 
@@ -70,6 +77,11 @@ Gerencie sessões, leia QR codes, teste webhooks e acompanhe os logs pelo navega
 Quatro aulas curtas de [treinamento](tutorials/index.md) levam você do zero a um bot que
 responde sozinho, passa a conversa para a equipe e sobrevive a uma troca de servidor. O
 código está em [`examples/faq-bot`](https://github.com/rafaeldourado9/arcanum/tree/main/examples/faq-bot).
+
+Para ir além de um bot de respostas fixas, veja [Agentes e adapters](agents.md): como separar o
+canal (Arcanum) do agente, o que faz um bom agente e o código de
+[`examples/agent-adapter`](https://github.com/rafaeldourado9/arcanum/tree/main/examples/agent-adapter),
+com regras ou com Claude.
 
 ## Como se encaixa
 

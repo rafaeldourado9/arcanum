@@ -5,6 +5,41 @@ Todas as mudanças notaveis do projeto serao documentadas aqui.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e o projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Adicionado
+
+- **Entrega de webhook assíncrona, com reenvio.** Antes, cada evento era enviado uma vez,
+  dentro do tratador de mensagens do WhatsApp: um webhook lento segurava o recebimento e um
+  webhook fora do ar perdia a mensagem.
+  - Fila em memória por sessão, com **ordem por conversa** (mensagens do mesmo contato saem na
+    ordem; conversas diferentes andam em paralelo).
+  - **Reenvio com espera crescente e variação aleatória** (cerca de 1 s a 30 s) só para falhas
+    temporárias: erro de rede, `408`, `425`, `429` e `5xx`. Outros `4xx` não são repetidos.
+    Respeita `Retry-After` (até 30 s). Padrão: 5 tentativas (`GATEWAY_WEBHOOK_MAX_ATTEMPTS`;
+    `1` desliga).
+  - Cabeçalhos **`X-Arcanum-Delivery`** (o mesmo em todas as tentativas, para deduplicar),
+    `X-Arcanum-Event`, `X-Arcanum-Attempt` e `User-Agent`.
+  - **Limite de memória da fila** (`GATEWAY_WEBHOOK_QUEUE_MB`, padrão 256): passou disso, o
+    evento novo é descartado e contado em vez de derrubar o gateway.
+  - Métricas `arcanum_webhook_retries_total`, `arcanum_webhook_dropped_total` e
+    `arcanum_webhook_queue_bytes`; o histórico de entregas traz `attempts`.
+  - Garantia **pelo menos uma vez** (o receptor deve deduplicar). A fila vive só em memória, de
+    propósito: o corpo das mensagens é dado pessoal e não vai para o disco.
+- **Agentes e adapters**: página nova explicando o padrão, o que faz um bom agente e quatro
+  modelos, mais o exemplo executável `examples/agent-adapter` (Node.js, 33 testes, sem
+  dependências para rodar; cérebro por regras ou com Claude).
+- **Painel**: a tela do webhook mostra quantas tentativas cada entrega precisou e aponta para a
+  documentação de integrações.
+
+### Alterado
+
+- Desligar o gateway (`SIGTERM`) deixa a fila de webhook terminar por até 5 s. Trocar a URL do
+  webhook ou apagar a sessão encerra os trabalhadores antigos.
+- O evento `typing` é de uma tentativa só e não entra no histórico.
+- Na mídia do formato `simple`, o base64 é calculado uma vez só (era duas).
+- Docs: o roadmap deixa de listar o reenvio de webhooks.
+
 ## [1.2.0] - 2026-11-30
 
 ### Adicionado

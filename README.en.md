@@ -50,8 +50,12 @@
   limit and one message at a time per chat, on every send.
 - **Many numbers, one API**: each session has its own webhook, settings and rate limit, and
   survives restarts.
-- **Webhooks you can trust**: HMAC-SHA256 signatures, Meta Cloud API compatible format or a
-  simple flat one, and a `fromMe` flag for human takeover.
+- **Webhooks you can trust**: asynchronous delivery with retries and growing waits, per-chat
+  ordering, HMAC-SHA256 signatures, Meta Cloud API compatible format or a simple flat one, and a
+  `fromMe` flag for human takeover.
+- **Built for AI agents and automations**: plugs into n8n, Make, Zapier and Apps Script with no
+  code, and ships an [example agent using the adapter pattern](examples/agent-adapter) that runs
+  on rules or on Claude.
 - **Dashboard included**: manage sessions, scan QR codes, test webhooks and watch live logs
   in the browser, light and dark, English and Portuguese.
 - **Secure by default**: API key on every route, password-protected dashboard, SSRF-safe
@@ -145,13 +149,32 @@ in English and Portuguese. The same pages live in [`docs/`](docs/) in this repos
 | Sessions | QR code (JSON or PNG) or pairing code, auto-reconnect, persisted across restarts |
 | Messages | Text, image, audio, video, document, location, contact, reaction, poll |
 | Chat | Read receipts, number lookup, profile name, about and photo |
-| Webhooks | `simple` or `meta` format, HMAC signature, typing and send-failure events, `fromMe` |
+| Webhooks | Asynchronous delivery with retries and per-chat queue, `simple` or `meta` format, HMAC signature, typing and send-failure events, `fromMe` |
 | Dashboard | Sessions and QR codes, webhook test and delivery history, export/import, live logs |
 | Operations | `/health`, Prometheus `/metrics`, JSON logs, graceful shutdown, health check |
 | Security | API key, SSRF protection, request limits, security headers, non-root image |
 
-On the roadmap: per-event webhook filtering and retries, message store
+On the roadmap: per-event webhook filtering, message store
 (`findChats`, `findMessages`), groups, and official SDKs for Python, Node.js and Go.
+
+## Agents and integrations
+
+Arcanum is the channel; **your agent** decides what to reply. The concept that keeps the two
+apart is the *adapter*: a thin layer that translates Arcanum (signed webhook, `from` as a JID,
+`from_me`, redeliveries, per-minute limit) into the agent's own vocabulary. With it, the agent
+does not know the channel is WhatsApp, you can test it without a phone, and you can change
+channels without rewriting it.
+
+- [Agents and adapters](https://arcanumgateway.com.br/en/agents/): the concept, what makes a
+  good agent, and four ready-made patterns (rule-based FAQ, triage with human takeover, a
+  Claude-powered agent, outbound-only notices).
+- [`examples/agent-adapter`](examples/agent-adapter): the code, with 33 tests and nothing to
+  install to run them.
+- [No-code integrations](https://arcanumgateway.com.br/en/integrations/): n8n, Make, Zapier,
+  Google Apps Script and any system that fires HTTP.
+- [Best practices and prompts](https://arcanumgateway.com.br/en/integration-prompts/):
+  idempotency, signatures, retries and ready-made prompts for an AI agent to build the
+  integration the right way.
 
 ## Configuration
 

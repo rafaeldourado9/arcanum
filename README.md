@@ -51,8 +51,12 @@
   por minuto e uma mensagem por vez em cada conversa, em todo envio.
 - **Vários números, uma API**: cada sessão tem seu webhook, suas configurações e seu limite, e
   sobrevive a reinícios.
-- **Webhooks confiáveis**: assinatura HMAC-SHA256, formato compatível com a Cloud API da Meta ou
-  um formato simples, e o campo `fromMe` para o atendimento humano.
+- **Webhooks confiáveis**: entrega assíncrona com reenvio e espera crescente, ordem por conversa,
+  assinatura HMAC-SHA256, formato compatível com a Cloud API da Meta ou um formato simples, e o
+  campo `fromMe` para o atendimento humano.
+- **Feito para agentes de IA e automações**: integra com n8n, Make, Zapier e Apps Script sem
+  escrever código, e traz um [agente de exemplo com o padrão adapter](examples/agent-adapter)
+  que roda com regras ou com Claude.
 - **Painel incluso**: gerencie sessões, leia QR codes, teste webhooks e acompanhe os logs ao vivo
   pelo navegador, em tema claro e escuro, em português e inglês.
 - **Seguro por padrão**: chave de API em toda rota, painel com senha, webhooks protegidos contra
@@ -146,13 +150,30 @@ páginas ficam em [`docs/pt/`](docs/pt/) neste repositório.
 | Sessões | QR code (JSON ou PNG) ou código de pareamento, reconexão automática, persistem entre reinícios |
 | Mensagens | Texto, imagem, áudio, vídeo, documento, localização, contato, reação, enquete |
 | Conversa | Confirmação de leitura, consulta de número, nome, recado e foto do perfil |
-| Webhooks | Formato `simple` ou `meta`, assinatura HMAC, eventos de digitação e de falha de envio, `fromMe` |
+| Webhooks | Entrega assíncrona com reenvio e fila por conversa, formato `simple` ou `meta`, assinatura HMAC, eventos de digitação e de falha de envio, `fromMe` |
 | Painel | Sessões e QR codes, teste e histórico de webhooks, exportar/importar, logs ao vivo |
 | Operação | `/health`, `/metrics` do Prometheus, logs em JSON, desligamento limpo, checagem de saúde |
 | Segurança | Chave de API, proteção contra SSRF, limite de pedidos, cabeçalhos de segurança, imagem sem root |
 
-No roadmap: filtro por evento e reenvio de webhooks, armazenamento de mensagens
+No roadmap: filtro por evento nos webhooks, armazenamento de mensagens
 (`findChats`, `findMessages`), grupos e SDKs oficiais para Python, Node.js e Go.
+
+## Agentes e integrações
+
+O Arcanum é o canal; quem decide o que responder é o **seu agente**. O conceito que mantém os
+dois separados é o *adapter*: uma camada fina que traduz o Arcanum (webhook assinado, `from` em
+JID, `from_me`, repetições, limite por minuto) para o vocabulário do agente. Com ele, o agente
+não sabe que o canal é WhatsApp, dá para testá-lo sem celular e trocar de canal sem reescrevê-lo.
+
+- [Agentes e adapters](https://arcanumgateway.com.br/agents/): o conceito, o que faz um bom
+  agente e quatro modelos prontos (FAQ por regras, triagem com atendimento humano, agente com
+  Claude, avisos só de saída).
+- [`examples/agent-adapter`](examples/agent-adapter): o código, com 33 testes e sem
+  dependências para rodar.
+- [Integrações sem código](https://arcanumgateway.com.br/integrations/): n8n, Make, Zapier,
+  Google Apps Script e qualquer sistema que dispare HTTP.
+- [Boas práticas e prompts](https://arcanumgateway.com.br/integration-prompts/): idempotência,
+  assinatura, reenvio e prompts prontos para um agente de IA montar a integração do jeito certo.
 
 ## Configuração
 
