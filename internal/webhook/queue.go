@@ -71,6 +71,7 @@ func defaultBackoff(attempt int) time.Duration {
 	if d > maxBackoff || d <= 0 {
 		d = maxBackoff
 	}
+	// #nosec G404 -- jitter do backoff; previsibilidade aqui nao tem impacto de seguranca
 	jitter := 0.8 + 0.4*mrand.Float64()
 	return time.Duration(float64(d) * jitter)
 }
