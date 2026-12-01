@@ -5,7 +5,7 @@ Todas as mudanças notaveis do projeto serao documentadas aqui.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e o projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/).
 
-## [Não lançado]
+## [1.2.0] - 2026-11-30
 
 ### Adicionado
 
@@ -35,6 +35,8 @@ e o projeto adere ao [Versionamento Semantico](https://semver.org/lang/pt-BR/).
     enquanto conectada.
   - **Confirmação de leitura automática** (`readMessages`): mensagens de contatos são marcadas
     como lidas depois de 1 a 3 s (não marca as que o próprio número enviou).
+- **Painel**: na aba da sessão, os três toggles acima agora ficam ativos e salvam na hora (antes
+  apareciam desabilitados sob o selo "Planejado").
 - Atenção: `readMessages` já vinha ligado por padrão (e sem efeito). Sessões existentes passam
   a confirmar leitura; desligue em `POST /api/settings/{instance}` se não quiser.
 
