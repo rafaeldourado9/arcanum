@@ -286,7 +286,8 @@ func (m *Manager) create(name string, meta *persisted, persist bool) (*Instance,
 		settings:      meta.Settings,
 		webhookCfg:    whCfg,
 		webhookSecret: meta.WebhookSecret,
-		forwarder:     webhook.NewForwarder(whCfg.URL, m.cfg.WebhookFormat, m.secretFor(meta.WebhookSecret)),
+		forwarder: webhook.NewForwarder(whCfg.URL, m.cfg.WebhookFormat, m.secretFor(meta.WebhookSecret)).
+			WithOptions(m.webhookOptions()),
 	}
 
 	wp.OnMessage(func(msg provider.IncomingMessage) {
@@ -389,6 +390,7 @@ func (m *Manager) Delete(name string) error {
 		log.Printf("[manager] unlink '%s' (continuing): %v", name, err)
 	}
 	_ = inst.Provider.Close()
+	go inst.Forwarder().Close()
 	for _, f := range []string{m.dbFile(name), m.dbFile(name) + "-wal", m.dbFile(name) + "-shm", m.metaFile(name)} {
 		if err := os.Remove(f); err != nil && !errors.Is(err, os.ErrNotExist) {
 			log.Printf("[manager] remove %s: %v", filepath.Base(f), err)
@@ -403,10 +405,27 @@ func (m *Manager) Delete(name string) error {
 func (m *Manager) Shutdown() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
+	// Primeiro o que ainda esta na fila de webhook (ate 5 s, todas as sessoes ao mesmo tempo).
+	var wg sync.WaitGroup
+	for _, inst := range m.instances {
+		wg.Add(1)
+		go func() { defer wg.Done(); inst.Forwarder().Close() }()
+	}
+	wg.Wait()
+
 	for name, inst := range m.instances {
 		if err := inst.Provider.Close(); err != nil {
 			log.Printf("[manager] closing '%s': %v", name, err)
 		}
+	}
+}
+
+// webhookOptions leva a configuracao de entrega (tentativas e memoria da fila) aos forwarders.
+func (m *Manager) webhookOptions() webhook.Options {
+	return webhook.Options{
+		MaxAttempts: m.cfg.WebhookMaxAttempts,
+		QueueBytes:  int64(m.cfg.WebhookQueueMB) << 20,
 	}
 }
 
@@ -497,6 +516,7 @@ func (m *Manager) UpdateWebhook(name string, u WebhookUpdate) (WebhookConfig, er
 
 	inst.mu.Lock()
 	rebuild := false
+	var replaced *webhook.Forwarder
 	if u.URL != nil && *u.URL != inst.webhookCfg.URL {
 		inst.webhookCfg.URL = *u.URL
 		rebuild = true
@@ -506,8 +526,10 @@ func (m *Manager) UpdateWebhook(name string, u WebhookUpdate) (WebhookConfig, er
 		rebuild = true
 	}
 	if rebuild {
+		replaced = inst.forwarder
 		inst.forwarder = webhook.NewForwarder(inst.webhookCfg.URL, m.cfg.WebhookFormat, m.secretFor(inst.webhookSecret)).
-			WithHistory(inst.forwarder.History())
+			WithOptions(m.webhookOptions()).
+			WithHistory(replaced.History())
 	}
 	if len(u.Events) > 0 {
 		inst.webhookCfg.Events = append([]string(nil), u.Events...)
@@ -516,6 +538,12 @@ func (m *Manager) UpdateWebhook(name string, u WebhookUpdate) (WebhookConfig, er
 		inst.webhookCfg.Enabled = *u.Enabled
 	}
 	inst.mu.Unlock()
+
+	// O forwarder antigo termina o que ja tinha na fila (para a URL antiga) e para: sem isso
+	// cada troca de URL deixaria trabalhadores parados para sempre.
+	if replaced != nil {
+		go replaced.Close()
+	}
 
 	m.save(inst)
 	return inst.WebhookConfig(), nil
