@@ -106,3 +106,9 @@ connected and posts every incoming message to your webhook.
     affiliated with WhatsApp or Meta. Automated messaging can get numbers banned: respect
     [WhatsApp's terms](https://www.whatsapp.com/legal/terms-of-service), message only
     people who expect to hear from you, and keep the anti-ban layer on.
+
+!!! tip "Want a ready-made dashboard instead?"
+    [Easy Zap](https://easyzap.tech) is a WhatsApp CRM with AI agents, built by the author of
+    Arcanum: it answers through the official API or a QR code, opens tickets, runs follow-ups and
+    organizes the sales pipeline, in one dashboard for the team (in Portuguese). Arcanum stays
+    free and open source for anyone integrating WhatsApp into their own system.
