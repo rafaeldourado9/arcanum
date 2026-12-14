@@ -107,3 +107,9 @@ WhatsApp conectadas e envia cada mensagem recebida para o seu webhook.
     o WhatsApp nem com a Meta. Mensagens automáticas podem levar ao banimento do número:
     respeite os [termos do WhatsApp](https://www.whatsapp.com/legal/terms-of-service), fale
     só com quem espera seu contato e mantenha a camada anti-ban ligada.
+
+!!! tip "Quer o painel pronto, sem programar?"
+    A [Easy Zap](https://easyzap.tech) é um CRM para WhatsApp com agentes de IA, do mesmo autor
+    do Arcanum: atende pela API oficial ou por QR code, abre chamados, faz follow-up e organiza
+    o funil, num painel para a equipe. O Arcanum continua livre e gratuito para quem quer integrar
+    no próprio sistema.
